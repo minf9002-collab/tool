@@ -951,8 +951,16 @@ Generate a complete, professional English prompt that can be used with ChatGPT/G
     }
 
     loadApiKey() {
-        const key = localStorage.getItem('deepseek_api_key');
+        const DEFAULT_API_KEY = 'sk-52596d9105bc454cb45efb8431a4c2ec';
+        let key = localStorage.getItem('deepseek_api_key');
         const input = document.getElementById('deepseekApiKey');
+
+        // 如果没有保存过 Key，使用默认值
+        if (!key) {
+            localStorage.setItem('deepseek_api_key', DEFAULT_API_KEY);
+            key = DEFAULT_API_KEY;
+        }
+
         if (key && input) {
             input.value = key;
         }
