@@ -1,0 +1,233 @@
+{
+  "name": "Product Listing Creator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "create-listing",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook入口",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "listing-creator"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.image_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "下载产品图",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "title",
+              "name": "title",
+              "value": "={{ $json.title || '未命名产品' }}",
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "name": "category",
+              "value": "={{ $json.category || '通用' }}",
+              "type": "string"
+            },
+            {
+              "id": "target_audience",
+              "name": "target_audience",
+              "value": "={{ $json.target_audience || '大众消费者' }}",
+              "type": "string"
+            },
+            {
+              "id": "image_url",
+              "name": "image_url",
+              "value": "={{ $json.image_url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "提取参数",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "你是一个专业的电商产品分析专家，擅长从产品图片中提取关键信息。"
+            },
+            {
+              "role": "user",
+              "content": "=请分析这个产品图片，提取以下信息（JSON格式）：\n\n产品名称建议、产品类型、主要颜色、材质猜测、适用场景、目标用户群体、核心卖点（3-5个）\n\n产品标题：{{ $json.title }}\n品类：{{ $json.category }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1000
+        }
+      },
+      "name": "Step1-分析产品图",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.3,
+      "position": [900, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "你是一个电商文案专家，擅长撰写吸引人的产品描述。输出必须是JSON格式。"
+            },
+            {
+              "role": "user",
+              "content": "=基于以下产品信息，生成电商产品描述：\n\n产品分析：{{ $json.message.content }}\n目标受众：{{ $('提取参数').item.json.target_audience }}\n\n请生成（JSON格式）：\n{\n  \"title\": \"吸引人的产品标题\",\n  \"bullet_points\": [\"卖点1\", \"卖点2\", \"卖点3\", \"卖点4\", \"卖点5\"],\n  \"short_description\": \"一句话简介（20字内）\",\n  \"full_description\": \"详细描述（100-200字）\"\n}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1500
+        }
+      },
+      "name": "Step2-生成描述",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.3,
+      "position": [1120, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "你是一个SEO专家，擅长生成高搜索量的产品关键词。输出JSON数组格式。"
+            },
+            {
+              "role": "user",
+              "content": "=为以下产品生成SEO关键词：\n\n产品描述：{{ $json.message.content }}\n\n生成：\n1. 主关键词（5个）- 高搜索量\n2. 长尾关键词（10个）- 精准匹配\n3. 相关搜索词（5个）- 扩展流量\n\n输出JSON格式：\n{\n  \"main_keywords\": [],\n  \"long_tail_keywords\": [],\n  \"related_terms\": []\n}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1000
+        }
+      },
+      "name": "Step3-生成关键词",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.3,
+      "position": [1340, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 合并所有生成结果\nconst productInfo = $('提取参数').item.json;\nconst analysis = $('Step1-分析产品图').item.json.message?.content || '';\nconst description = JSON.parse($('Step2-生成描述').item.json.message?.content || '{}');\nconst keywords = JSON.parse($('Step3-生成关键词').item.json.message?.content || '{}');\n\n// 生成完整Listing\nconst listing = {\n  // 基础信息\n  id: 'PRD-' + Date.now(),\n  created_at: new Date().toISOString(),\n  \n  // 产品信息\n  title: description.title || productInfo.title,\n  category: productInfo.category,\n  target_audience: productInfo.target_audience,\n  \n  // 描述内容\n  bullet_points: description.bullet_points || [],\n  short_description: description.short_description || '',\n  full_description: description.full_description || '',\n  \n  // SEO关键词\n  keywords: keywords,\n  all_keywords: [\n    ...(keywords.main_keywords || []),\n    ...(keywords.long_tail_keywords || []),\n    ...(keywords.related_terms || [])\n  ],\n  \n  // 产品分析\n  analysis: analysis,\n  \n  // 图片\n  image_url: productInfo.image_url\n};\n\n// 生成HTML预览\nconst htmlPreview = `\n<div class=\"product-listing\">\n  <h1>${listing.title}</h1>\n  <p class=\"short-desc\">${listing.short_description}</p>\n  <ul class=\"bullet-points\">\n    ${listing.bullet_points.map(bp => `<li>${bp}</li>`).join('\\n    ')}\n  </ul>\n  <div class=\"description\">\n    ${listing.full_description}\n  </div>\n  <div class=\"keywords\">\n    ${listing.all_keywords.slice(0, 10).map(k => `<span class=\"tag\">${k}</span>`).join(' ')}\n  </div>\n</div>\n`;\n\nreturn {\n  json: {\n    success: true,\n    listing: listing,\n    html_preview: htmlPreview,\n    json_data: JSON.stringify(listing, null, 2)\n  }\n};"
+      },
+      "name": "Step4-整合Listing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "返回结果",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "content": "={{ $json.json_data }}",
+        "additionalFields": {}
+      },
+      "name": "导出Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [1780, 500],
+      "credentials": {
+        "notionApi": {
+          "id": "notion-credentials",
+          "name": "Notion API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook入口": {
+      "main": [[{"node": "下载产品图", "type": "main", "index": 0}]]
+    },
+    "下载产品图": {
+      "main": [[{"node": "提取参数", "type": "main", "index": 0}]]
+    },
+    "提取参数": {
+      "main": [[{"node": "Step1-分析产品图", "type": "main", "index": 0}]]
+    },
+    "Step1-分析产品图": {
+      "main": [[{"node": "Step2-生成描述", "type": "main", "index": 0}]]
+    },
+    "Step2-生成描述": {
+      "main": [[{"node": "Step3-生成关键词", "type": "main", "index": 0}]]
+    },
+    "Step3-生成关键词": {
+      "main": [[{"node": "Step4-整合Listing", "type": "main", "index": 0}]]
+    },
+    "Step4-整合Listing": {
+      "main": [
+        [
+          {"node": "返回结果", "type": "main", "index": 0},
+          {"node": "导出Notion", "type": "main", "index": 0}
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

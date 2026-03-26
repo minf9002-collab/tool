@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短视频拆解工具 · 完形填空式分析</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header class="header">
+            <h1 class="title">🎬 短视频拆解工具</h1>
+            <div class="status">
+                <span class="status-dot"></span>
+                <span class="status-text">本地模式 · 基于素材库方法论</span>
+            </div>
+        </header>
+
+        <!-- 核心理念横幅 -->
+        <div class="concept-banner">
+            <h3>💡 核心理念：短视频 = 完形填空</h3>
+            <p>从10个素材库里"填空"，像搭积木一样拼出一条完整的带货视频</p>
+            <div class="formula">选公式定骨架 → 按步骤逐个填空 → 配BGM → 发布录入成片库 → 数据反哺优化</div>
+        </div>
+
+        <!-- 主要内容区 -->
+        <main class="main-content">
+            <!-- 左侧：视频区域 -->
+            <div class="video-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <p class="upload-text">点击或拖拽视频文件到此处</p>
+                    <p class="upload-hint">支持 MP4, WebM, MOV 格式</p>
+                    <input type="file" id="videoInput" accept="video/*" hidden>
+                </div>
+
+                <div class="video-container" id="videoContainer" style="display: none;">
+                    <video id="videoPlayer" controls></video>
+                    <div class="video-info">
+                        <span id="fileName">-</span>
+                        <span id="fileSize">-</span>
+                    </div>
+                    <button class="btn-change" id="changeVideo">更换视频</button>
+                </div>
+
+                <button class="btn-analyze" id="analyzeBtn" disabled>
+                    ✨ 开始智能拆解
+                </button>
+
+                <!-- 分析进度 -->
+                <div class="progress-container" id="progressContainer" style="display: none;">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <p class="progress-text" id="progressText">正在分析...</p>
+                </div>
+            </div>
+
+            <!-- 右侧：功能卡片 -->
+            <div class="features-section">
+                <div class="feature-card" data-section="shots-section">
+                    <div class="feature-icon">🎞️</div>
+                    <h3>智能镜头拆解</h3>
+                    <p>自动识别场景切换，提取关键帧截图</p>
+                    <span class="feature-status" id="shots-status">待分析</span>
+                </div>
+                <div class="feature-card" data-section="metrics-section">
+                    <div class="feature-icon">📊</div>
+                    <h3>数据指标分析</h3>
+                    <p>产品露出时长、首现时间等关键指标</p>
+                    <span class="feature-status" id="metrics-status">待分析</span>
+                </div>
+                <div class="feature-card" data-section="storyboard-section">
+                    <div class="feature-icon">📝</div>
+                    <h3>分镜脚本生成</h3>
+                    <p>生成完整分镜表格，一键导出</p>
+                    <span class="feature-status" id="storyboard-status">待分析</span>
+                </div>
+                <div class="feature-card" data-section="adapt-section">
+                    <div class="feature-icon">🔄</div>
+                    <h3>跨品类改编</h3>
+                    <p>智能改编脚本，适配不同产品</p>
+                    <span class="feature-status" id="adapt-status">待分析</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== 模块1：智能镜头拆解 ==================== -->
+        <section class="module-section" id="shots-section" style="display: none;">
+            <div class="module-header">
+                <h2><span class="module-icon">🎞️</span> 智能镜头拆解</h2>
+                <p class="module-desc">自动识别场景切换，提取关键帧截图</p>
+            </div>
+
+            <div class="module-content">
+                <!-- 视频概览 -->
+                <div class="result-card">
+                    <h3>📊 视频结构概览</h3>
+                    <div class="overview-grid" id="overviewGrid"></div>
+                </div>
+
+                <!-- 结构公式展示 -->
+                <div class="result-card">
+                    <h3>🎯 识别到的视频结构公式</h3>
+                    <div class="formula-display" id="formulaDisplay"></div>
+                    <div class="formula-info" id="formulaInfo"></div>
+                </div>
+
+                <!-- 关键帧展示 -->
+                <div class="result-card">
+                    <h3>🖼️ 关键帧提取（点击跳转播放）</h3>
+                    <div class="frames-grid" id="framesGrid"></div>
+                </div>
+
+                <!-- 镜头分析表格 -->
+                <div class="result-card">
+                    <h3>🎬 镜头结构分析（停→病→药→信→买）</h3>
+                    <div class="shots-table-container">
+                        <table class="shots-table" id="shotsTable">
+                            <thead>
+                                <tr>
+                                    <th>镜头</th>
+                                    <th>时间码</th>
+                                    <th>时长</th>
+                                    <th>类型</th>
+                                    <th>画面描述</th>
+                                </tr>
+                            </thead>
+                            <tbody id="shotsTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="legend">
+                        <span class="legend-item" style="background:rgba(239,68,68,0.2);color:#ef4444;">🔴 停 = 开头钩子</span>
+                        <span class="legend-item" style="background:rgba(249,115,22,0.2);color:#f97316;">🟠 病 = 痛点展示</span>
+                        <span class="legend-item" style="background:rgba(34,197,94,0.2);color:#22c55e;">🟢 药 = 产品展示</span>
+                        <span class="legend-item" style="background:rgba(234,179,8,0.2);color:#eab308;">🟡 信 = 信任建立</span>
+                        <span class="legend-item" style="background:rgba(59,130,246,0.2);color:#3b82f6;">🔵 买 = 促单收尾</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 模块2：数据指标分析 ==================== -->
+        <section class="module-section" id="metrics-section" style="display: none;">
+            <div class="module-header">
+                <h2><span class="module-icon">📊</span> 数据指标分析</h2>
+                <p class="module-desc">产品露出时长、首现时间等关键指标</p>
+            </div>
+
+            <div class="module-content">
+                <!-- 核心指标卡片 -->
+                <div class="metrics-cards" id="metricsCards">
+                    <!-- 动态生成 -->
+                </div>
+
+                <!-- 时间线分析 -->
+                <div class="result-card">
+                    <h3>⏱️ 镜头时间线分布</h3>
+                    <div class="timeline-container" id="timelineContainer">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 类型分布饼图 -->
+                <div class="result-card">
+                    <h3>📈 镜头类型分布</h3>
+                    <div class="distribution-container">
+                        <div class="distribution-bars" id="distributionBars"></div>
+                        <div class="distribution-summary" id="distributionSummary"></div>
+                    </div>
+                </div>
+
+                <!-- 节奏分析 -->
+                <div class="result-card">
+                    <h3>🎵 剪辑节奏分析</h3>
+                    <div class="rhythm-analysis" id="rhythmAnalysis">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 模块3：分镜脚本生成 ==================== -->
+        <section class="module-section" id="storyboard-section" style="display: none;">
+            <div class="module-header">
+                <h2><span class="module-icon">📝</span> 分镜脚本生成</h2>
+                <p class="module-desc">生成完整分镜表格，一键导出</p>
+            </div>
+
+            <div class="module-content">
+                <!-- 分镜表格 -->
+                <div class="result-card">
+                    <div class="card-header-row">
+                        <h3>📋 完整分镜脚本</h3>
+                        <div class="export-buttons">
+                            <button class="btn-small" onclick="videoAnalyzer.exportStoryboard('excel')">📊 导出Excel</button>
+                            <button class="btn-small" onclick="videoAnalyzer.exportStoryboard('md')">📝 导出Markdown</button>
+                            <button class="btn-small" onclick="videoAnalyzer.copyStoryboard()">📋 复制表格</button>
+                        </div>
+                    </div>
+                    <div class="storyboard-table-container">
+                        <table class="storyboard-table" id="storyboardTable">
+                            <thead>
+                                <tr>
+                                    <th>镜号</th>
+                                    <th>时间码</th>
+                                    <th>时长</th>
+                                    <th>类型</th>
+                                    <th>画面描述</th>
+                                    <th>文案/旁白</th>
+                                    <th>拍摄建议</th>
+                                    <th>关键帧</th>
+                                </tr>
+                            </thead>
+                            <tbody id="storyboardTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 分镜卡片视图 -->
+                <div class="result-card">
+                    <h3>🎴 分镜卡片视图</h3>
+                    <div class="storyboard-cards" id="storyboardCards">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 模块4：跨品类改编 ==================== -->
+        <section class="module-section" id="adapt-section" style="display: none;">
+            <div class="module-header">
+                <h2><span class="module-icon">🔄</span> 跨品类改编</h2>
+                    <p class="module-desc">智能改编脚本，适配不同产品</p>
+            </div>
+
+            <div class="module-content">
+                <!-- Step 1: 输入目标产品信息 -->
+                <div class="result-card">
+                    <div class="step-header">
+                        <span class="step-number">1</span>
+                        <h3>输入目标产品信息</h3>
+                    </div>
+
+                    <div class="product-form">
+                        <div class="form-group">
+                            <label>产品名称 <span class="required">*</span></label>
+                            <input type="text" id="productName" placeholder="e.g., Portable Blender, Whitening Serum, Wireless Earbuds...">
+                        </div>
+
+                        <div class="form-group">
+                            <label>核心卖点 <span class="hint">（3-5条，点击添加更多）</span></label>
+                            <div id="sellingPoints" class="dynamic-list">
+                                <div class="list-item">
+                                    <input type="text" placeholder="Selling point 1: e.g., 30-second quick blend">
+                                    <button class="btn-remove" onclick="videoAnalyzer.removeListItem(this)">×</button>
+                                </div>
+                                <div class="list-item">
+                                    <input type="text" placeholder="Selling point 2: e.g., Portable & rechargeable">
+                                    <button class="btn-remove" onclick="videoAnalyzer.removeListItem(this)">×</button>
+                                </div>
+                                <div class="list-item">
+                                    <input type="text" placeholder="Selling point 3: e.g., Easy to clean">
+                                    <button class="btn-remove" onclick="videoAnalyzer.removeListItem(this)">×</button>
+                                </div>
+                            </div>
+                            <button class="btn-add" onclick="videoAnalyzer.addSellingPoint()">+ Add Selling Point</button>
+                        </div>
+
+                        <div class="form-group">
+                            <label>目标用户痛点 <span class="hint">（2-3条）</span></label>
+                            <div id="painPoints" class="dynamic-list">
+                                <div class="list-item">
+                                    <input type="text" placeholder="Pain point 1: e.g., Want fresh juice but no time">
+                                    <button class="btn-remove" onclick="videoAnalyzer.removeListItem(this)">×</button>
+                                </div>
+                                <div class="list-item">
+                                    <input type="text" placeholder="Pain point 2: e.g., Store-bought drinks are unhealthy">
+                                    <button class="btn-remove" onclick="videoAnalyzer.removeListItem(this)">×</button>
+                                </div>
+                            </div>
+                            <button class="btn-add" onclick="videoAnalyzer.addPainPoint()">+ Add Pain Point</button>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group half">
+                                <label>目标受众</label>
+                                <select id="targetAudience">
+                                    <option value="">请选择</option>
+                                    <option value="宝妈">宝妈群体</option>
+                                    <option value="学生">学生党</option>
+                                    <option value="上班族">上班族</option>
+                                    <option value="中老年">中老年群体</option>
+                                    <option value="健身人群">健身爱好者</option>
+                                    <option value="宠物主">宠物主人</option>
+                                    <option value="其他">其他人群</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group half">
+                                <label>价格区间</label>
+                                <select id="priceRange">
+                                    <option value="">请选择</option>
+                                    <option value="低价">9.9元以下（引流款）</option>
+                                    <option value="中低价">9.9-29.9元（性价比款）</option>
+                                    <option value="中价">30-99元（品质款）</option>
+                                    <option value="高价">100元以上（高端款）</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: 智能改编 -->
+                <div class="result-card">
+                    <div class="step-header">
+                        <span class="step-number">2</span>
+                        <h3>智能改编</h3>
+                    </div>
+
+                    <div class="adapt-config">
+                        <div class="config-summary">
+                            <p><strong>原视频结构：</strong><span id="originalStructure">待分析</span></p>
+                            <p><strong>目标产品：</strong><span id="targetProductName">未填写</span></p>
+                        </div>
+
+                        <div class="api-config">
+                            <label>DeepSeek API Key <span class="hint">（用于AI智能改编）</span></label>
+                            <div class="api-input-row">
+                                <input type="password" id="deepseekApiKey" placeholder="sk-... (Stored locally, never uploaded)">
+                                <button class="btn-small" onclick="videoAnalyzer.saveApiKey()">保存</button>
+                            </div>
+                        </div>
+
+                        <button class="btn-generate" id="generateAdaptBtn" onclick="videoAnalyzer.generateAdaptation()">
+                            <span class="btn-icon">✨</span>
+                            <span>开始智能改编</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 3: 改编结果 -->
+                <div class="result-card" id="adaptResultCard" style="display: none;">
+                    <div class="step-header">
+                        <span class="step-number">3</span>
+                        <h3>改编结果</h3>
+                        <button class="btn-copy-all" onclick="videoAnalyzer.copyAllAdaptedScript()">
+                            📋 复制全部改编脚本
+                        </button>
+                    </div>
+
+                    <div id="adaptResult" class="adapt-result-list">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== AI创作Prompt ==================== -->
+        <section class="module-section" id="prompt-section" style="display: none;">
+            <div class="module-header">
+                <h2><span class="module-icon">🤖</span> AI Creation Prompt</h2>
+                <p class="module-desc">Generate detailed Prompt for Gemini/ChatGPT to create similar videos</p>
+            </div>
+
+            <div class="module-content">
+                <div class="result-card prompt-card">
+                    <div class="prompt-header">
+                        <div class="prompt-title-area">
+                            <h3>📝 Complete Creation Prompt</h3>
+                            <p class="prompt-hint">Copy this prompt to Gemini/ChatGPT/Claude</p>
+                        </div>
+                        <div class="prompt-actions">
+                            <button class="btn-enhance" id="enhancePrompt" onclick="videoAnalyzer.generatePromptWithAI()">
+                                ✨ AI Enhance
+                            </button>
+                            <button class="btn-copy-prompt" id="copyPrompt">
+                                <span class="copy-icon">📋</span>
+                                <span>Copy Prompt</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="prompt-box">
+                        <textarea id="generatedPrompt" readonly placeholder="After analyzing the video, the AI creation prompt will be auto-generated..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 导出按钮 -->
+        <div class="export-actions" id="exportActions" style="display: none;">
+            <button class="btn-export" id="exportReport">📥 导出完整报告</button>
+        </div>
+
+        <!-- 页脚 -->
+        <footer class="footer">
+            <p>基于「TikTok短视频素材库 · 完形填空式内容生产体系」</p>
+            <p>10个素材库 · 10种底层公式 · 停→病→药→信→买</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

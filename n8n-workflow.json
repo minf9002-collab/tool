@@ -1,0 +1,258 @@
+{
+  "name": "短视频拆解分析工作流",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "video-analyze",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "视频上传入口",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "video-analyze-webhook"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.video_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "download-video",
+      "name": "下载视频",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 视频分析核心逻辑\nconst videoBuffer = $input.item.binary.data;\nconst videoUrl = $json.url;\n\n// 模拟视频分析结果（实际需要调用视频处理服务）\nconst analysisResult = {\n  duration: 30,\n  shots: [\n    {\n      index: 1,\n      startTime: 0,\n      endTime: 3,\n      duration: 3,\n      type: '停',\n      description: '开头钩子 - 吸引注意力',\n      frame_url: 'https://example.com/frame1.jpg'\n    },\n    {\n      index: 2,\n      startTime: 3,\n      endTime: 8,\n      duration: 5,\n      type: '病',\n      description: '痛点展示 - 用户困扰',\n      frame_url: 'https://example.com/frame2.jpg'\n    },\n    {\n      index: 3,\n      startTime: 8,\n      endTime: 18,\n      duration: 10,\n      type: '药',\n      description: '产品展示 - 解决方案',\n      frame_url: 'https://example.com/frame3.jpg'\n    },\n    {\n      index: 4,\n      startTime: 18,\n      endTime: 25,\n      duration: 7,\n      type: '信',\n      description: '信任建立 - 证据背书',\n      frame_url: 'https://example.com/frame4.jpg'\n    },\n    {\n      index: 5,\n      startTime: 25,\n      endTime: 30,\n      duration: 5,\n      type: '买',\n      description: '促单收尾 - 行动号召',\n      frame_url: 'https://example.com/frame5.jpg'\n    }\n  ],\n  metrics: {\n    totalDuration: 30,\n    shotCount: 5,\n    avgShotDuration: 6,\n    structure: '停→病→药→信→买',\n    productFirstAppear: 8,\n    productShowDuration: 22\n  }\n};\n\nreturn {\n  json: {\n    success: true,\n    video_url: videoUrl,\n    analysis: analysisResult\n  }\n};"
+      },
+      "id": "analyze-video",
+      "name": "视频分析",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "你是一个专业的短视频分析专家，基于TikTok短视频素材库方法论进行内容分析。"
+            },
+            {
+              "role": "user",
+              "content": "=请分析以下视频镜头数据，生成详细的分析报告：\n\n{{ JSON.stringify($json.analysis, null, 2) }}\n\n请从以下角度分析：\n1. 视频结构是否符合\"停→病→药→信→买\"公式\n2. 各镜头时长是否合理\n3. 节奏把控建议\n4. 优化建议"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "id": "ai-analysis",
+      "name": "AI深度分析",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [850, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const analysis = $input.item.json.analysis;\nconst aiReport = $input.item.json.message?.content || '';\n\n// 生成分镜脚本\nlet storyboard = '# 📋 分镜脚本\\n\\n';\nstoryboard += '| 镜号 | 时间码 | 时长 | 类型 | 画面描述 | 文案建议 |\\n';\nstoryboard += '|------|--------|------|------|----------|----------|\\n';\n\nconst copywritingSuggestions = {\n  '停': '开头3秒定生死，用悬念/痛点/反差抓住眼球',\n  '病': '放大痛点，让用户产生共鸣',\n  '药': '产品解决方案，展示核心卖点',\n  '信': '用数据/案例/背书建立信任',\n  '买': '限时优惠+明确行动指令'\n};\n\nanalysis.shots.forEach((shot, i) => {\n  const startTime = formatTime(shot.startTime);\n  const endTime = formatTime(shot.endTime);\n  storyboard += `| ${i + 1} | ${startTime}-${endTime} | ${shot.duration}s | ${shot.type} | ${shot.description} | ${copywritingSuggestions[shot.type]} |\\n`;\n});\n\n// 生成AI Prompt\nlet prompt = `# 短视频创作Prompt\n\n## 视频结构\n采用\"停→病→药→信→买\"公式，总时长${analysis.metrics.totalDuration}秒\n\n## 镜头拆解\n`;\n\nanalysis.shots.forEach((shot, i) => {\n  prompt += `\\n### 镜头${i + 1} (${shot.type}) - ${shot.duration}秒\n- 时间：${formatTime(shot.startTime)}-${formatTime(shot.endTime)}\n- 内容：${shot.description}\n`;\n});\n\nprompt += `\\n## 创作建议\n${aiReport}\n\n## 改编模板\n请基于以上结构，为[目标品类]创作类似的带货视频脚本。\n`;\n\nreturn {\n  json: {\n    storyboard: storyboard,\n    prompt: prompt,\n    ai_report: aiReport,\n    analysis: analysis\n  }\n};\n\nfunction formatTime(seconds) {\n  const mins = Math.floor(seconds / 60);\n  const secs = seconds % 60;\n  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;\n}"
+      },
+      "id": "generate-report",
+      "name": "生成报告",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "你是一个短视频脚本改编专家，擅长将成功的视频脚本改编为不同品类的版本。"
+            },
+            {
+              "role": "user",
+              "content": "=请将以下视频脚本改编为【{{ $json.target_category || '护肤品' }}】品类：\n\n原始结构：\n{{ JSON.stringify($json.analysis, null, 2) }}\n\n请保持\"停→病→药→信→买\"的结构，但将内容替换为适合目标品类的版本。输出格式要求：\n1. 每个镜头的画面描述\n2. 对应的文案/旁白\n3. 拍摄建议"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "id": "adapt-script",
+      "name": "跨品类改编",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [1250, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"data\": {\n    \"storyboard\": {{ JSON.stringify($json.storyboard) }},\n    \"prompt\": {{ JSON.stringify($json.prompt) }},\n    \"ai_report\": {{ JSON.stringify($json.ai_report) }},\n    \"adaptation\": {{ JSON.stringify($json.message?.content || '') }}\n  }\n}",
+        "options": {}
+      },
+      "id": "response-node",
+      "name": "返回结果",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "content": "={{ $json.storyboard }}",
+        "additionalFields": {}
+      },
+      "id": "notion-export",
+      "name": "导出到Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [1250, 500],
+      "credentials": {
+        "notionApi": {
+          "id": "notion-credentials",
+          "name": "Notion API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "user@example.com",
+        "subject": "=短视频分析报告 - {{ new Date().toLocaleDateString() }}",
+        "text": "={{ $json.storyboard }}",
+        "options": {}
+      },
+      "id": "email-report",
+      "name": "邮件发送",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1450, 500],
+      "credentials": {
+        "smtp": {
+          "id": "smtp-credentials",
+          "name": "SMTP Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "视频上传入口": {
+      "main": [
+        [
+          {
+            "node": "下载视频",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "下载视频": {
+      "main": [
+        [
+          {
+            "node": "视频分析",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "视频分析": {
+      "main": [
+        [
+          {
+            "node": "AI深度分析",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI深度分析": {
+      "main": [
+        [
+          {
+            "node": "生成报告",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "生成报告": {
+      "main": [
+        [
+          {
+            "node": "跨品类改编",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "导出到Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "跨品类改编": {
+      "main": [
+        [
+          {
+            "node": "返回结果",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "邮件发送",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "视频分析",
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
